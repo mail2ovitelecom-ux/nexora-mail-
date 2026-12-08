@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexora Dash Cam — Mail Sender</title>
+<style>
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#000;color:#fff;margin:0}
+header{background:#111;padding:20px 24px;border-bottom:1px solid #222}
+header h1{margin:0;font-size:24px;letter-spacing:.04em}
+header h1 span{color:#ff7a1a}
+header p{margin:4px 0 0;color:#aaa}
+main{max-width:900px;margin:0 auto;padding:24px}
+.badge{display:inline-block;background:#ff7a1a;color:#000;padding:4px 10px;border-radius:999px;font-weight:700;font-size:12px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 0}
+.card{background:#111;border:1px solid #222;border-radius:12px;padding:16px}
+.card b{font-size:28px;display:block}
+section{background:#111;border:1px solid #222;border-radius:12px;padding:16px;margin-bottom:16px}
+input,select,textarea{width:100%;padding:10px;margin:6px 0;border-radius:8px;border:1px solid #333;background:#000;color:#fff;box-sizing:border-box}
+button{background:#ff7a1a;color:#000;border:0;padding:10px 16px;border-radius:8px;font-weight:700;cursor:pointer}
+button.secondary{background:#222;color:#fff}
+pre{white-space:pre-wrap;background:#000;padding:12px;border-radius:8px;overflow:auto}
+a{color:#ff7a1a}
+small{color:#aaa}
+</style>
+</head>
+<body>
+<header>
+<h1>NEXORA <span>DASH CAM</span> — Mail Sender</h1>
+<p>Just launched · Welcome, subscription, product offer and announcement emails</p>
+</header>
+<main>
+<p><span class="badge">JUST LAUNCHED · ANNOUNCEMENT</span></p>
+<div class="cards" id="stats"></div>
+
+<section>
+<h2>Send a campaign</h2>
+<label>Template</label>
+<select id="template"></select>
+<label>Subject (leave blank to use the template subject)</label>
+<input id="subject" placeholder="Subject">
+<button id="sendBtn">Send to all subscribed subscribers</button>
+<button class="secondary" id="refreshBtn">Refresh</button>
+<p id="sendResult"></p>
+<small>Sending uses Gmail SMTP. Set GMAIL_USER and GMAIL_APP_PASSWORD in .env first — see README.md.</small>
+</section>
+
+<section>
+<h2>Send a test email</h2>
+<input id="testTo" type="email" placeholder="test@example.com">
+<button id="testBtn">Send test</button>
+<p id="testResult"></p>
+</section>
+
+<section>
+<h2>Add a subscriber</h2>
+<input id="subName" placeholder="Name">
+<input id="subEmail" type="email" placeholder="Email">
+<button id="addSubBtn">Add subscriber</button>
+<p id="subResult"></p>
+</section>
+
+<section>
+<h2>Audience</h2>
+<div id="subs"></div>
+</section>
+
+<section>
+<h2>Templates</h2>
+<div id="templates"></div>
+</section>
+
+<section>
+<h2>Campaign history</h2>
+<div id="campaigns"></div>
+</section>
+</main>
+<script>
+async function j(u, o){ const r = await fetch(u, o); const d = await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error || r.statusText); return d; }
+async function load(){
+  const d = await j('/api/dashboard');
+  document.getElementById('stats').innerHTML =
+    `<div class="card"><b>${d.subscribers}</b>Subscribers</div><div class="card"><b>${d.campaigns}</b>Campaigns</div><div class="card"><b>${d.emailsSent}</b>Emails sent</div>`;
+  const t = await j('/api/templates');
+  document.getElementById('template').innerHTML = t.map(x=>`<option value="${x.id}">${x.name}</option>`).join('');
+  document.getElementById('templates').innerHTML = t.map(x=>`<h3>${x.name}</h3><p><b>${x.subject}</b><br><small>${x.preheader}</small></p><pre>${x.body}</pre>`).join('');
+  const s = await j('/api/subscribers');
+  document.getElementById('subs').innerHTML = s.length ? s.map(x=>`<p>${x.name} — ${x.email} · ${x.status}</p>`).join('') : '<p>No subscribers yet.</p>';
+  const c = await j('/api/campaigns');
+  document.getElementById('campaigns').innerHTML = c.length ? c.map(x=>`<p>${x.subject} — ${x.sent}/${x.total} sent · ${new Date(x.createdAt).toLocaleString()}</p>`).join('') : '<p>No campaigns yet.</p>';
+}
+document.getElementById('sendBtn').onclick = async () => {
+  try {
+    const r = await j('/api/campaigns/send', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({templateId: document.getElementById('template').value, subject: document.getElementById('subject').value})});
+    document.getElementById('sendResult').textContent = `Sent ${r.sent} of ${r.total}.`;
+    load();
+  } catch(e){ document.getElementById('sendResult').textContent = 'Error: ' + e.message; }
+};
+document.getElementById('testBtn').onclick = async () => {
+  try {
+    await j('/api/test-email', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({to: document.getElementById('testTo').value, templateId: document.getElementById('template').value})});
+    document.getElementById('testResult').textContent = 'Test email sent.';
+  } catch(e){ document.getElementById('testResult').textContent = 'Error: ' + e.message; }
+};
+document.getElementById('addSubBtn').onclick = async () => {
+  try {
+    await j('/api/subscribers', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name: document.getElementById('subName').value, email: document.getElementById('subEmail').value})});
+    document.getElementById('subResult').textContent = 'Subscriber added.';
+    load();
+  } catch(e){ document.getElementById('subResult').textContent = 'Error: ' + e.message; }
+};
+document.getElementById('refreshBtn').onclick = load;
+load();
+</script>
+</body>
+</html>

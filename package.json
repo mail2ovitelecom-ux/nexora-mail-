@@ -1,0 +1,1 @@
+{"dependencies":{"dotenv":"^16.4.5","express":"^4.19.2","nodemailer":"^6.9.14"},"description":"Nexora Dash Cam Mail Sender — full sending app. Dashboard, audience, templates and Gmail sending.","engines":{"node":">=18"},"main":"server.js","name":"nexora-mail-sender","scripts":{"dev":"node server.js","start":"node server.js"},"version":"1.0.0"}
