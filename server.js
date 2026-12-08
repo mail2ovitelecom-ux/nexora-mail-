@@ -10,12 +10,12 @@ const path = require('path');
 
 const app = express();
 app.use(express.json());
-const PUBLIC_DIR = fs.existsSync(path.join(_dirname, 'public')) ? path.join(_dirname, 'public') : __dirname;
+const PUBLIC_DIR = fs.existsSync(path.join(__dirname, 'public')) ? path.join(__dirname, 'public') : __dirname;
 app.use(express.static(PUBLIC_DIR));
 app.get('/', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
 
-const DB_PATH = fs.existsSync(path.join(_dirname, 'data')) ? path.join(dirname, 'data', 'db.json') : path.join(_dirname, 'db.json');
-const TEMPLATES_PATH = fs.existsSync(path.join(_dirname, 'data', 'templates.json')) ? path.join(dirname, 'data', 'templates.json') : path.join(_dirname, 'templates.json');
+const DB_PATH = fs.existsSync(path.join(__dirname, 'data')) ? path.join(__dirname, 'data', 'db.json') : path.join(__dirname, 'db.json');
+const TEMPLATES_PATH = fs.existsSync(path.join(__dirname, 'data', 'templates.json')) ? path.join(__dirname, 'data', 'templates.json') : path.join(__dirname, 'templates.json');
 
 function loadDb() {
   try { return JSON.parse(fs.readFileSync(DB_PATH, 'utf8')); }
@@ -105,7 +105,7 @@ app.post('/api/campaigns/send', async (req, res) => {
   for (const sub of recipients) {
     try {
       await mailer.sendMail({
-        from: "${process.env.FROM_NAME || 'Nexora Dash Cam'}" <${process.env.FROM_EMAIL || process.env.GMAIL_USER}>,
+        from: `"${process.env.FROM_NAME || 'Nexora Dash Cam'}" <${process.env.FROM_EMAIL || process.env.GMAIL_USER}>`,
         to: sub.email,
         subject: render(finalSubject, sub),
         text: render(finalBody, sub),
@@ -134,7 +134,7 @@ app.post('/api/test-email', async (req, res) => {
   try { mailer = getTransporter(); } catch (e) { return res.status(500).json({ error: e.message }); }
   try {
     await mailer.sendMail({
-      from: "${process.env.FROM_NAME || 'Nexora Dash Cam'}" <${process.env.FROM_EMAIL || process.env.GMAIL_USER}>,
+      from: `"${process.env.FROM_NAME || 'Nexora Dash Cam'}" <${process.env.FROM_EMAIL || process.env.GMAIL_USER}>`,
       to, subject: render(template.subject, { name: 'there', email: to }),
       text: render(template.body, { name: 'there', email: to }),
     });
@@ -143,4 +143,4 @@ app.post('/api/test-email', async (req, res) => {
 });
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log(Nexora Mail Sender running at http://localhost:${PORT}));
+app.listen(PORT, () => console.log(`Nexora Mail Sender running at http://localhost:${PORT}`));
