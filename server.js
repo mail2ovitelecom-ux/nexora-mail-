@@ -10,6 +10,8 @@ const path = require('path');
 
 const app = express();
 app.use(express.json());
+// Log every request so Render logs show whether /api/test-email was reached.
+app.use((req, res, next) => { console.log(new Date().toISOString(), req.method, req.url); next(); });
 const PUBLIC_DIR = fs.existsSync(path.join(__dirname, 'public')) ? path.join(__dirname, 'public') : __dirname;
 app.use(express.static(PUBLIC_DIR));
 app.get('/', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
@@ -36,12 +38,44 @@ function getTransporter() {
   if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
     throw new Error('Gmail is not configured. Set GMAIL_USER and GMAIL_APP_PASSWORD in .env (see .env.example).');
   }
+  // Explicit SMTP settings + short timeouts so a stuck Gmail connection
+  // fails fast with a real error instead of hanging for 90-150s.
+  // App Passwords are shown with spaces by Google; strip them here.
+  const pass = String(process.env.GMAIL_APP_PASSWORD).replace(/\s+/g, '');
   transporter = nodemailer.createTransport({
-    service: 'gmail',
-    auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD },
+    host: 'smtp.gmail.com',
+    port: 587,
+    secure: false,
+    requireTLS: true,
+    auth: { user: process.env.GMAIL_USER, pass },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 20000,
+    logger: true,
   });
   return transporter;
 }
+
+// Fail fast instead of hanging forever on a stuck send.
+function sendWithTimeout(mailer, mail, ms = 20000) {
+  return Promise.race([
+    mailer.sendMail(mail),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('Connection timeout')), ms)),
+  ]);
+}
+
+// Diagnose Gmail SMTP without sending: GET /api/mail-status
+app.get('/api/mail-status', async (req, res) => {
+  let mailer;
+  try { mailer = getTransporter(); } catch (e) { return res.status(500).json({ ok: false, error: e.message }); }
+  try {
+    await Promise.race([
+      mailer.verify(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Connection timeout')), 15000)),
+    ]);
+    res.json({ ok: true, user: process.env.GMAIL_USER });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
 
 // Dashboard counts
 app.get('/api/dashboard', (req, res) => {
@@ -104,7 +138,7 @@ app.post('/api/campaigns/send', async (req, res) => {
   const results = [];
   for (const sub of recipients) {
     try {
-      await mailer.sendMail({
+      await sendWithTimeout(mailer, {
         from: `"${process.env.FROM_NAME || 'Nexora Dash Cam'}" <${process.env.FROM_EMAIL || process.env.GMAIL_USER}>`,
         to: sub.email,
         subject: render(finalSubject, sub),
@@ -112,6 +146,7 @@ app.post('/api/campaigns/send', async (req, res) => {
       });
       results.push({ email: sub.email, status: 'sent' });
     } catch (e) {
+      console.error('sendMail failed for', sub.email, e.message);
       results.push({ email: sub.email, status: 'failed', error: e.message });
     }
   }
@@ -133,13 +168,13 @@ app.post('/api/test-email', async (req, res) => {
   let mailer;
   try { mailer = getTransporter(); } catch (e) { return res.status(500).json({ error: e.message }); }
   try {
-    await mailer.sendMail({
+    await sendWithTimeout(mailer, {
       from: `"${process.env.FROM_NAME || 'Nexora Dash Cam'}" <${process.env.FROM_EMAIL || process.env.GMAIL_USER}>`,
       to, subject: render(template.subject, { name: 'there', email: to }),
       text: render(template.body, { name: 'there', email: to }),
     });
     res.json({ ok: true, sentTo: to });
-  } catch (e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { console.error('test-email failed:', e.message); res.status(500).json({ error: e.message }); }
 });
 
 const PORT = process.env.PORT || 3000;
