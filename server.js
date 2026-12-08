@@ -48,7 +48,7 @@ async function getAccessToken() {
     body: new URLSearchParams({ client_id: GMAIL_CLIENT_ID, client_secret: GMAIL_CLIENT_SECRET, refresh_token: GMAIL_REFRESH_TOKEN, grant_type: 'refresh_token' }),
     signal: AbortSignal.timeout(15000),
   });
-  if (!res.ok) throw new Error('Gmail token refresh failed: HTTP ' + res.status);
+  if (!res.ok) { const errText = await res.text().catch(() => ''); console.error('Gmail token refresh failed', res.status, errText, 'clientId=', GMAIL_CLIENT_ID, 'secretLen=', (GMAIL_CLIENT_SECRET || '').length, 'refreshLen=', (GMAIL_REFRESH_TOKEN || '').length); throw new Error('Gmail token refresh failed: HTTP ' + res.status); }
   const data = await res.json();
   if (!data.access_token) throw new Error('Gmail token refresh gave no access token.');
   cachedToken = data.access_token;
