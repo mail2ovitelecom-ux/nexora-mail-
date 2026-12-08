@@ -4,7 +4,6 @@
 // Sending uses Gmail SMTP with an App Password. See .env.example and README.md.
 require('dotenv').config();
 const express = require('express');
-const nodemailer = require('nodemailer');
 const fs = require('fs');
 const path = require('path');
 
@@ -32,27 +31,46 @@ function render(text, sub) {
     .replaceAll('{{email}}', sub.email || '');
 }
 
-let transporter = null;
-function getTransporter() {
-  if (transporter) return transporter;
-  if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
-    throw new Error('Gmail is not configured. Set GMAIL_USER and GMAIL_APP_PASSWORD in .env (see .env.example).');
+// Gmail API sending over HTTPS (port 443) — no SMTP, so Render's SMTP
+// timeout does not apply. Needs OAuth credentials in Render env vars:
+//   GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN, GMAIL_USER
+let cachedToken = null;
+let cachedTokenExpiresAt = 0;
+async function getAccessToken() {
+  if (cachedToken && Date.now() < cachedTokenExpiresAt - 60000) return cachedToken;
+  const { GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN } = process.env;
+  if (!GMAIL_CLIENT_ID || !GMAIL_CLIENT_SECRET || !GMAIL_REFRESH_TOKEN) {
+    throw new Error('Gmail API is not configured. Set GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET and GMAIL_REFRESH_TOKEN in Render Environment.');
   }
-  // Explicit SMTP settings + short timeouts so a stuck Gmail connection
-  // fails fast with a real error instead of hanging for 90-150s.
-  // App Passwords are shown with spaces by Google; strip them here.
-  const pass = String(process.env.GMAIL_APP_PASSWORD).replace(/\s+/g, '');
-  transporter = nodemailer.createTransport({
-    host: 'smtp.gmail.com',
-    port: 465,
-    secure: true,
-    auth: { user: process.env.GMAIL_USER, pass },
-    connectionTimeout: 10000,
-    greetingTimeout: 10000,
-    socketTimeout: 20000,
-    logger: true,
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: GMAIL_CLIENT_ID, client_secret: GMAIL_CLIENT_SECRET, refresh_token: GMAIL_REFRESH_TOKEN, grant_type: 'refresh_token' }),
+    signal: AbortSignal.timeout(15000),
   });
-  return transporter;
+  if (!res.ok) throw new Error('Gmail token refresh failed: HTTP ' + res.status);
+  const data = await res.json();
+  if (!data.access_token) throw new Error('Gmail token refresh gave no access token.');
+  cachedToken = data.access_token;
+  cachedTokenExpiresAt = Date.now() + (data.expires_in || 3600) * 1000;
+  return cachedToken;
+}
+async function sendViaGmailApi(mail) {
+  const token = await getAccessToken();
+  const from = mail.from || ('"' + (process.env.FROM_NAME || 'Nexora Dash Cam') + '" <' + (process.env.FROM_EMAIL || process.env.GMAIL_USER) + '>');
+  const raw = ['From: ' + from, 'To: ' + mail.to, 'Subject: ' + mail.subject, 'Content-Type: text/plain; charset=utf-8', '', mail.text].join('\r\n');
+  const encoded = Buffer.from(raw, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ raw: encoded }),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw new Error('Gmail API send failed: HTTP ' + res.status + ' ' + body.slice(0, 300));
+  }
+  return res.json();
 }
 
 // Fail fast instead of hanging forever on a stuck send.
@@ -63,16 +81,17 @@ function sendWithTimeout(mailer, mail, ms = 20000) {
   ]);
 }
 
-// Diagnose Gmail SMTP without sending: GET /api/mail-status
+// Diagnose Gmail API without sending: GET /api/mail-status
 app.get('/api/mail-status', async (req, res) => {
-  let mailer;
-  try { mailer = getTransporter(); } catch (e) { return res.status(500).json({ ok: false, error: e.message }); }
   try {
-    await Promise.race([
-      mailer.verify(),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('Connection timeout')), 15000)),
-    ]);
-    res.json({ ok: true, user: process.env.GMAIL_USER });
+    const token = await getAccessToken();
+    const r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/profile', {
+      headers: { Authorization: 'Bearer ' + token },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!r.ok) return res.status(500).json({ ok: false, error: 'Gmail API profile failed: HTTP ' + r.status });
+    const profile = await r.json();
+    res.json({ ok: true, user: profile.emailAddress, via: 'gmail-api' });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
@@ -129,15 +148,12 @@ app.post('/api/campaigns/send', async (req, res) => {
   const recipients = db.subscribers.filter(s => s.status !== 'unsubscribed');
   if (!recipients.length) return res.status(400).json({ error: 'No subscribed subscribers yet. Add one first.' });
 
-  let mailer;
-  try { mailer = getTransporter(); } catch (e) { return res.status(500).json({ error: e.message }); }
-
   const finalSubject = subject || template.subject;
   const finalBody = body || template.body;
   const results = [];
   for (const sub of recipients) {
     try {
-      await sendWithTimeout(mailer, {
+      await sendViaGmailApi({
         from: `"${process.env.FROM_NAME || 'Nexora Dash Cam'}" <${process.env.FROM_EMAIL || process.env.GMAIL_USER}>`,
         to: sub.email,
         subject: render(finalSubject, sub),
@@ -164,10 +180,8 @@ app.post('/api/test-email', async (req, res) => {
   const { to, templateId } = req.body || {};
   if (!to) return res.status(400).json({ error: 'To address is required.' });
   const template = loadTemplates().find(t => t.id === templateId) || loadTemplates()[0];
-  let mailer;
-  try { mailer = getTransporter(); } catch (e) { return res.status(500).json({ error: e.message }); }
   try {
-    await sendWithTimeout(mailer, {
+    await sendViaGmailApi({
       from: `"${process.env.FROM_NAME || 'Nexora Dash Cam'}" <${process.env.FROM_EMAIL || process.env.GMAIL_USER}>`,
       to, subject: render(template.subject, { name: 'there', email: to }),
       text: render(template.body, { name: 'there', email: to }),
