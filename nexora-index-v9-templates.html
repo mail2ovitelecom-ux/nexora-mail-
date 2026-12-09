@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexora Dash Cam — Mail Sender</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#f4f4f2;color:#1a1a1a;margin:0}
+a{color:#0f766e;text-decoration:none}
+.app{display:flex;min-height:100vh}
+/* Klaviyo-style left nav: dark, slim, clean */
+.sidebar{width:248px;background:#111418;color:#fff;flex-shrink:0;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+.sidebar .brand{padding:18px 18px 10px;background:#000}
+.sidebar .brand img{height:52px;width:auto;display:block;max-width:100%}
+.sidebar .brand p{margin:10px 0 0;color:#9ca3af;font-size:12px}
+.sidebar nav{padding:12px}
+.sidebar nav a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:#d1d5db;font-size:14px;font-weight:500}
+.sidebar nav a:hover{background:#1f2937;color:#fff}
+.sidebar nav a.active{background:#1f2937;color:#fff}
+.sidebar nav a .dot{width:8px;height:8px;border-radius:50%;background:#ff7a1a;flex-shrink:0}
+.sidebar .side-foot{margin-top:auto;padding:16px;font-size:12px;color:#9ca3af;border-top:1px solid #1f2937}
+.sidebar .side-foot b{color:#fff}
+/* Main area */
+.main{flex:1;min-width:0}
+.topbar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #e5e7eb;padding:14px 28px;display:flex;align-items:center;gap:16px}
+.topbar h1{margin:0;font-size:20px;font-weight:700}
+.topbar p{margin:2px 0 0;color:#6b7280;font-size:13px}
+.topbar .spacer{flex:1}
+.pill{display:inline-block;background:#e6f4ea;color:#137333;padding:4px 10px;border-radius:999px;font-weight:600;font-size:12px}
+.content{max-width:1020px;margin:0 auto;padding:24px 28px 48px}
+.badge{display:inline-block;background:#ff7a1a;color:#000;padding:4px 10px;border-radius:999px;font-weight:700;font-size:12px}
+.status{display:inline-block;padding:3px 9px;border-radius:999px;font-weight:600;font-size:12px;background:#e5e7eb;color:#374151}
+.status.scheduled{background:#ffedd5;color:#9a3412}
+.status.sent{background:#dcfce7;color:#166534}
+.status.cancelled{background:#e5e7eb;color:#6b7280}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:18px 0 22px}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:18px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.card small{display:block;color:#6b7280;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.card b{font-size:30px;display:block;margin-top:6px}
+section{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:20px;margin-bottom:16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+section h2{margin:0 0 4px;font-size:17px}
+section .sub{color:#6b7280;font-size:13px;margin:0 0 14px}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
+input,select,textarea{width:100%;padding:10px 12px;margin:0;border-radius:8px;border:1px solid #d1d5db;background:#fff;color:#111;font-size:14px}
+input:focus,select:focus{outline:2px solid #0f766e;outline-offset:1px;border-color:#0f766e}
+button{background:#111827;color:#fff;border:0;padding:10px 18px;border-radius:8px;font-weight:600;font-size:14px;cursor:pointer;margin-top:12px}
+button:hover{background:#000}
+button.secondary{background:#fff;color:#111;border:1px solid #d1d5db}
+button.danger{background:#fff;color:#b91c1c;border:1px solid #fecaca;margin-top:0}
+button:disabled{opacity:.5;cursor:default}
+button.accent{background:#ff7a1a;color:#000}
+pre{white-space:pre-wrap;background:#f9fafb;padding:12px;border-radius:8px;overflow:auto;border:1px solid #e5e7eb;font-size:13px}
+small{color:#6b7280}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.row>div{flex:1;min-width:200px}
+.radio-row{display:flex;gap:16px;flex-wrap:wrap;margin:10px 0}
+.radio-row label{display:flex;align-items:center;gap:6px;width:auto;margin:0;font-weight:500}
+.radio-row input{width:auto;margin:0}
+.sched-row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.sched-row .grow{flex:1;min-width:180px}
+.sched-row button{margin-top:0}
+.list-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0;border-top:1px solid #f3f4f6}
+.list-row:first-of-type{border-top:0}
+.editor-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:800px){.editor-grid{grid-template-columns:1fr}}
+#templatePreview{width:100%;height:420px;border:1px solid #e5e7eb;border-radius:8px;background:#fff}
+.tpl-card{border:1px solid #e5e7eb;border-radius:12px;padding:16px;margin-bottom:12px}
+.tpl-card h3{margin:0 0 4px}
+.tpl-thumb{background:#000;padding:10px;text-align:center;border-radius:8px;margin:8px 0}
+.tpl-thumb img{max-width:220px;height:auto}
+.tpl-actions{display:flex;gap:8px;flex-wrap:wrap}
+.tpl-actions button{width:auto;margin-top:8px}
+textarea{resize:vertical}
+@media (max-width:800px){
+  .app{flex-direction:column}
+  .sidebar{width:100%;height:auto;position:static}
+  .sidebar nav{display:flex;overflow-x:auto;gap:4px}
+  .sidebar nav a{white-space:nowrap}
+  .sidebar .side-foot{display:none}
+  .cards{grid-template-columns:1fr 1fr}
+  .content{padding:16px}
+  .topbar{padding:14px 16px}
+  button{width:100%}
+  .sched-row button,button.danger{width:auto}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <img src="nexora-logo.jpg" alt="Nexora Dash Cam">
+      <p>Mail Sender · Just launched</p>
+    </div>
+    <nav>
+      <a href="#dashboard" class="active"><span class="dot"></span>Dashboard</a>
+      <a href="#campaign">Campaigns</a>
+      <a href="#scheduled-sec">Scheduled</a>
+      <a href="#audience">Audience</a>
+      <a href="#templates-sec">Templates</a>
+      <a href="#history">History</a>
+    </nav>
+    <div class="side-foot"><b>Nexora Dash Cam</b><br>Sending via Gmail API<br><span class="pill">● Live</span></div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <div>
+        <h1>Dashboard</h1>
+        <p>Welcome, subscription, product offer and announcement emails</p>
+      </div>
+      <div class="spacer"></div>
+      <span class="pill">● Gmail connected</span>
+    </div>
+
+    <div class="content" id="dashboard">
+      <p><span class="badge">JUST LAUNCHED · ANNOUNCEMENT</span></p>
+      <div class="cards" id="stats"></div>
+
+      <section id="campaign">
+        <h2>Create a campaign</h2>
+        <p class="sub">Pick a template, then send now or schedule it for later — like Mailchimp and Klaviyo.</p>
+        <label>Template</label>
+        <select id="template"></select>
+        <label>Subject (leave blank to use the template subject)</label>
+        <input id="subject" placeholder="Subject">
+        <label>Message (text) — edit this before sending; it is sent as-is, no need to save first</label>
+        <textarea id="campaignBody" rows="8" placeholder="Email text…"></textarea>
+        <label>HTML (optional) — if filled, this is used as the email body instead of the text above</label>
+        <textarea id="campaignHtml" rows="6" placeholder="&lt;p&gt;Hi {{name}},&lt;/p&gt;…"></textarea>
+        <label>Image URL (optional) — shown as a banner image in the email</label>
+        <input id="campaignImage" placeholder="https://…/image.jpg or /uploads/….jpg">
+        <div class="radio-row">
+          <label><input type="radio" name="sendMode" value="now" checked> Send now</label>
+          <label><input type="radio" name="sendMode" value="later"> Schedule for later</label>
+        </div>
+        <div id="scheduleBox" style="display:none">
+          <label>Date and time (Asia/Dhaka)</label>
+          <div class="sched-row">
+            <div class="grow"><input id="sendAt" type="datetime-local"></div>
+            <button id="scheduleBtn" class="accent">Schedule campaign</button>
+          </div>
+          <small>Times are Asia/Dhaka. The campaign sends automatically at that time, even if you close this page — as long as the server is running.</small>
+        </div>
+        <button id="sendBtn">Send to all subscribed subscribers</button>
+        <button class="secondary" id="saveTemplateBtn">Save these edits to the template</button>
+        <button class="secondary" id="refreshBtn">Refresh</button>
+        <p id="sendResult"></p>
+        <small>Sending uses the Gmail API over HTTPS. Set GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET and GMAIL_REFRESH_TOKEN in .env first — see README.md.</small>
+      </section>
+
+      <section id="scheduled-sec">
+        <h2>Scheduled campaigns</h2>
+        <p class="sub">Upcoming sends. Cancel any time before it goes out.</p>
+        <div id="scheduled"></div>
+      </section>
+
+      <section>
+        <h2>Send a test email</h2>
+        <p class="sub">Check how a template looks in your inbox before sending to everyone.</p>
+        <input id="testTo" type="email" placeholder="test@example.com">
+        <small>Sends the template above with your current Message / HTML / Image edits.</small>
+        <button id="testBtn" class="secondary">Send test</button>
+        <p id="testResult"></p>
+      </section>
+
+      <section id="audience">
+        <h2>Audience</h2>
+        <p class="sub">Add subscribers who will receive your campaigns.</p>
+        <div class="row">
+          <div><label>Name</label><input id="subName" placeholder="Name"></div>
+          <div><label>Email</label><input id="subEmail" type="email" placeholder="Email"></div>
+        </div>
+        <button id="addSubBtn">Add subscriber</button>
+        <p id="subResult"></p>
+        <h3 style="margin-top:20px">Import many at once</h3>
+        <p class="sub">From Excel: open your sheet, File &gt; Save As &gt; CSV, then upload that .csv here. Or paste rows below, one per line: <code>Name, email@example.com</code></p>
+        <label>Upload a .csv file (saved from Excel)</label>
+        <input id="importFile" type="file" accept=".csv,.txt">
+        <label>Or paste subscribers</label>
+        <textarea id="importText" rows="4" placeholder="Ovi, ovi@example.com&#10;Sara, sara@example.com"></textarea>
+        <button id="importBtn" class="secondary">Import subscribers</button>
+        <button id="sampleCsvBtn" class="secondary">Download sample CSV</button>
+        <p id="importResult"></p>
+        <div id="subs"></div>
+      </section>
+
+      <section id="templates-sec">
+        <h2>Templates</h2>
+        <p class="sub">Edit any template, import one from HTML, or make a new one. Edits here are saved to the template; edits in the campaign above can be sent without saving.</p>
+        <button id="newTemplateBtn">+ New template</button>
+        <div id="templates"></div>
+
+        <div id="templateEditor" style="display:none;margin-top:20px;border-top:1px solid #e5e7eb;padding-top:16px">
+          <h3 id="editorTitle">Edit template</h3>
+          <div class="editor-grid">
+            <div>
+              <label>Template name</label>
+              <input id="editName" placeholder="Template name">
+              <label>Subject</label>
+              <input id="editSubject" placeholder="Subject">
+              <label>Preheader</label>
+              <input id="editPreheader" placeholder="Short preview text">
+              <label>Image URL</label>
+              <input id="editImage" placeholder="https://…/image.jpg or /uploads/….jpg">
+              <label>Upload image</label>
+              <input id="templateImageFile" type="file" accept="image/*">
+              <p id="imageUploadResult"></p>
+              <label>Text body</label>
+              <textarea id="editBody" rows="10" placeholder="Hi {{name}},&#10;&#10;Your message…"></textarea>
+              <label>HTML body (optional)</label>
+              <textarea id="editHtml" rows="8" placeholder="&lt;p&gt;Hi {{name}},&lt;/p&gt;…"></textarea>
+            </div>
+            <div>
+              <label>Live preview</label>
+              <iframe id="templatePreview" title="Template preview"></iframe>
+            </div>
+          </div>
+          <button id="saveTemplateEditorBtn">Save template</button>
+          <button class="secondary" id="cancelEditBtn">Cancel</button>
+          <p id="editorResult"></p>
+        </div>
+
+        <div style="margin-top:20px;border-top:1px solid #e5e7eb;padding-top:16px">
+          <h3>Import HTML template</h3>
+          <p class="sub">Upload a .html file, or paste HTML below. The title becomes the subject, the first image becomes the template image, and the text is extracted for the plain-text body.</p>
+          <label>Template name (optional — uses the HTML title if blank)</label>
+          <input id="importHtmlName" placeholder="Imported template">
+          <label>Upload a .html file</label>
+          <input id="importHtmlFile" type="file" accept=".html,.htm">
+          <label>Or paste HTML</label>
+          <textarea id="importHtml" rows="6" placeholder="&lt;html&gt;…&lt;/html&gt;"></textarea>
+          <button id="importHtmlBtn" class="secondary">Import HTML template</button>
+          <p id="importHtmlResult"></p>
+        </div>
+      </section>
+
+      <section id="history">
+        <h2>Campaign history</h2>
+        <p class="sub">Sent, scheduled and cancelled campaigns.</p>
+        <div id="campaigns"></div>
+      </section>
+    </div>
+  </div>
+</div>
+<script>
+async function j(u, o){ const r = await fetch(u, o); const d = await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error || r.statusText); return d; }
+function fmtDhaka(iso){ try { return new Date(iso).toLocaleString('en-GB', {timeZone:'Asia/Dhaka', day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit', hour12:true}); } catch(e){ return iso; } }
+function statusBadge(c){
+  const s = c.status || (c.sentAt ? 'sent' : 'sent');
+  return `<span class="status ${s}">${s === 'scheduled' ? 'Scheduled' : s === 'cancelled' ? 'Cancelled' : 'Sent'}</span>`;
+}
+async function load(){
+  const d = await j('/api/dashboard');
+  document.getElementById('stats').innerHTML =
+    `<div class="card"><small>Subscribers</small><b>${d.subscribers}</b></div><div class="card"><small>Campaigns</small><b>${d.campaigns}</b></div><div class="card"><small>Emails sent</small><b>${d.emailsSent}</b></div>` +
+    (d.scheduled !== undefined ? `<div class="card"><small>Scheduled</small><b>${d.scheduled}</b></div>` : '');
+  const t = await j('/api/templates');
+  window._templates = t;
+  const sel = document.getElementById('template');
+  const prev = sel.value;
+  sel.innerHTML = t.map(x=>`<option value="${x.id}">${x.name}</option>`).join('');
+  if (t.some(x=>x.id===prev)) sel.value = prev;
+  renderTemplates(t);
+  if(!window._campaignLoaded){ loadCampaignFromTemplate(); window._campaignLoaded = true; }
+  const s = await j('/api/subscribers');
+  document.getElementById('subs').innerHTML = s.length ? s.map(x=>`<div class="list-row">${x.name} — ${x.email} · ${x.status}</div>`).join('') : '<p>No subscribers yet.</p>';
+  const sc = await j('/api/campaigns/scheduled');
+  document.getElementById('scheduled').innerHTML = sc.length ? sc.map(x=>`<div class="list-row">${statusBadge(x)} <b>${x.subject}</b> — sends ${fmtDhaka(x.scheduledFor)} (Dhaka) <button class="danger" data-cancel="${x.id}">Cancel</button></div>`).join('') : '<p>No campaigns scheduled.</p>';
+  document.querySelectorAll('[data-cancel]').forEach(b => b.onclick = async () => {
+    try { await j('/api/campaigns/' + b.dataset.cancel + '/cancel', {method:'POST'}); load(); }
+    catch(e){ alert('Error: ' + e.message); }
+  });
+  const c = await j('/api/campaigns');
+  document.getElementById('campaigns').innerHTML = c.length ? c.map(x=>{
+    const when = x.status === 'scheduled' ? 'sends ' + fmtDhaka(x.scheduledFor) : (x.sentAt ? fmtDhaka(x.sentAt) : fmtDhaka(x.createdAt));
+    const counts = x.status === 'scheduled' ? '' : ` — ${x.sent || 0}/${x.total || 0} sent`;
+    return `<div class="list-row">${statusBadge(x)} <b>${x.subject}</b>${counts} · ${when} (Dhaka)</div>`;
+  }).join('') : '<p>No campaigns yet.</p>';
+}
+
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function previewDoc(t){
+  const body = t.htmlBody ? t.htmlBody.replaceAll('{{name}}','there').replaceAll('{{email}}','there@example.com')
+    : esc(t.body||'').split(/\n\n+/).map(p=>'<p style="margin:0 0 14px;line-height:1.6;color:#222">'+p.replace(/\n/g,'<br>')+'</p>').join('');
+  const img = t.imageUrl ? '<div style="text-align:center;margin:16px 0 4px"><img src="'+esc(t.imageUrl)+'" style="max-width:100%;height:auto;border-radius:8px"></div>' : '';
+  return '<!doctype html><html><body style="margin:0;background:#f4f4f2;font-family:Arial,sans-serif"><div style="max-width:600px;margin:0 auto;background:#fff;padding:24px"><div style="background:#000;padding:16px;text-align:center"><img src="nexora-logo.jpg" alt="Nexora Dash Cam" style="max-width:260px;height:auto"></div>'+img+'<div style="padding:20px 4px 0;color:#222;line-height:1.6">'+body+'</div><hr style="border:0;border-top:1px solid #eee;margin:24px 0 12px"><p style="font-size:12px;color:#888">Nexora Dash Cam — unsubscribe link appears here in real emails.</p></div></body></html>';
+}
+function renderTemplates(t){
+  document.getElementById('templates').innerHTML = t.length ? t.map(x=>`<div class="tpl-card"><h3>${esc(x.name)}</h3><p><b>${esc(x.subject)}</b><br><small>${esc(x.preheader||'')}</small></p><div class="tpl-thumb"><img src="nexora-logo.jpg" alt="Nexora Dash Cam"></div>${x.imageUrl?`<div class="tpl-thumb"><img src="${esc(x.imageUrl)}" alt="Template image"></div>`:''}<pre>${esc((x.body||'').slice(0,400))}${(x.body||'').length>400?'…':''}</pre><div class="tpl-actions"><button class="secondary" data-edit="${x.id}">Edit</button><button class="secondary" data-use="${x.id}">Use in campaign</button><button class="danger" data-del="${x.id}">Delete</button></div></div>`).join('') : '<p>No templates yet.</p>';
+  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editTemplate(b.dataset.edit));
+  document.querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>{ useTemplate(b.dataset.use); document.getElementById('campaign').scrollIntoView({behavior:'smooth'}); });
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{ if(!confirm('Delete this template?')) return; try{ await j('/api/templates/'+b.dataset.del,{method:'DELETE'}); load(); }catch(e){ alert('Error: '+e.message); } });
+}
+let editingId = null;
+function editorValues(){ return { name: document.getElementById('editName').value, subject: document.getElementById('editSubject').value, preheader: document.getElementById('editPreheader').value, imageUrl: document.getElementById('editImage').value, body: document.getElementById('editBody').value, htmlBody: document.getElementById('editHtml').value }; }
+function updatePreview(){ document.getElementById('templatePreview').srcdoc = previewDoc(editorValues()); }
+function editTemplate(id){
+  const t = (window._templates||[]).find(x=>x.id===id); if(!t) return;
+  editingId = id;
+  document.getElementById('editorTitle').textContent = 'Edit template: ' + t.name;
+  document.getElementById('editName').value = t.name||'';
+  document.getElementById('editSubject').value = t.subject||'';
+  document.getElementById('editPreheader').value = t.preheader||'';
+  document.getElementById('editImage').value = t.imageUrl||'';
+  document.getElementById('editBody').value = t.body||'';
+  document.getElementById('editHtml').value = t.htmlBody||'';
+  document.getElementById('templateEditor').style.display = 'block';
+  updatePreview();
+  document.getElementById('templateEditor').scrollIntoView({behavior:'smooth'});
+}
+function useTemplate(id){
+  const t = (window._templates||[]).find(x=>x.id===id); if(!t) return;
+  document.getElementById('template').value = id;
+  document.getElementById('subject').value = t.subject||'';
+  document.getElementById('campaignBody').value = t.body||'';
+  document.getElementById('campaignHtml').value = t.htmlBody||'';
+  document.getElementById('campaignImage').value = t.imageUrl||'';
+}
+function loadCampaignFromTemplate(){
+  const t = (window._templates||[]).find(x=>x.id===document.getElementById('template').value);
+  if(!t) return;
+  document.getElementById('subject').value = t.subject||'';
+  document.getElementById('campaignBody').value = t.body||'';
+  document.getElementById('campaignHtml').value = t.htmlBody||'';
+  document.getElementById('campaignImage').value = t.imageUrl||'';
+}
+function sendMode(){ return document.querySelector('input[name="sendMode"]:checked').value; }
+document.querySelectorAll('input[name="sendMode"]').forEach(r => r.onchange = () => {
+  const later = sendMode() === 'later';
+  document.getElementById('scheduleBox').style.display = later ? 'block' : 'none';
+  document.getElementById('sendBtn').style.display = later ? 'none' : 'inline-block';
+});
+document.getElementById('sendBtn').onclick = async () => {
+  try {
+    const r = await j('/api/campaigns/send', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({templateId: document.getElementById('template').value, subject: document.getElementById('subject').value, body: document.getElementById('campaignBody').value, htmlBody: document.getElementById('campaignHtml').value, imageUrl: document.getElementById('campaignImage').value})});
+    document.getElementById('sendResult').textContent = `Sent ${r.sent} of ${r.total}.`;
+    load();
+  } catch(e){ document.getElementById('sendResult').textContent = 'Error: ' + e.message; }
+};
+document.getElementById('scheduleBtn').onclick = async () => {
+  const sendAt = document.getElementById('sendAt').value;
+  if (!sendAt) { document.getElementById('sendResult').textContent = 'Error: pick a date and time first.'; return; }
+  try {
+    const r = await j('/api/campaigns/schedule', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({templateId: document.getElementById('template').value, subject: document.getElementById('subject').value, body: document.getElementById('campaignBody').value, htmlBody: document.getElementById('campaignHtml').value, imageUrl: document.getElementById('campaignImage').value, sendAt})});
+    document.getElementById('sendResult').textContent = `Scheduled for ${fmtDhaka(r.scheduledFor)} (Dhaka).`;
+    document.getElementById('sendAt').value = '';
+    load();
+  } catch(e){ document.getElementById('sendResult').textContent = 'Error: ' + e.message; }
+};
+document.getElementById('testBtn').onclick = async () => {
+  try {
+    await j('/api/test-email', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({to: document.getElementById('testTo').value, templateId: document.getElementById('template').value, subject: document.getElementById('subject').value, body: document.getElementById('campaignBody').value, htmlBody: document.getElementById('campaignHtml').value, imageUrl: document.getElementById('campaignImage').value})});
+    document.getElementById('testResult').textContent = 'Test email sent.';
+  } catch(e){ document.getElementById('testResult').textContent = 'Error: ' + e.message; }
+};
+document.getElementById('addSubBtn').onclick = async () => {
+  try {
+    await j('/api/subscribers', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name: document.getElementById('subName').value, email: document.getElementById('subEmail').value})});
+    document.getElementById('subResult').textContent = 'Subscriber added.';
+    load();
+  } catch(e){ document.getElementById('subResult').textContent = 'Error: ' + e.message; }
+};
+document.getElementById('importBtn').onclick = async () => {
+  const file = document.getElementById('importFile').files[0];
+  const pasted = document.getElementById('importText').value.trim();
+  let csv = pasted;
+  if (file) csv = await file.text();
+  if (!csv) { document.getElementById('importResult').textContent = 'Error: choose a .csv file or paste subscribers first.'; return; }
+  try {
+    const r = await j('/api/subscribers/import', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({csv})});
+    document.getElementById('importResult').textContent = `Imported: ${r.added} added, ${r.duplicates} already subscribed, ${r.invalid} invalid. Total subscribers: ${r.total}.`;
+    document.getElementById('importText').value = '';
+    load();
+  } catch(e){ document.getElementById('importResult').textContent = 'Error: ' + e.message; }
+};
+document.getElementById('sampleCsvBtn').onclick = () => {
+  const blob = new Blob(['Name,Email\nOvi,ovi@example.com\nSara,sara@example.com\n'], {type:'text/csv'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'subscribers-sample.csv'; a.click();
+};
+
+document.getElementById('template').onchange = loadCampaignFromTemplate;
+document.getElementById('newTemplateBtn').onclick = () => {
+  editingId = null;
+  document.getElementById('editorTitle').textContent = 'New template';
+  ['editName','editSubject','editPreheader','editImage','editBody','editHtml'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('templateEditor').style.display = 'block';
+  updatePreview();
+};
+document.getElementById('cancelEditBtn').onclick = () => { document.getElementById('templateEditor').style.display='none'; editingId=null; };
+['editName','editSubject','editPreheader','editImage','editBody','editHtml'].forEach(id=>document.getElementById(id).addEventListener('input', updatePreview));
+document.getElementById('saveTemplateEditorBtn').onclick = async () => {
+  const v = editorValues();
+  if(!v.name.trim()){ document.getElementById('editorResult').textContent='Error: give the template a name.'; return; }
+  try{
+    if(editingId){ await j('/api/templates/'+editingId,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(v)}); }
+    else { const created = await j('/api/templates',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(v)}); editingId = created.id; }
+    document.getElementById('editorResult').textContent='Template saved.';
+    load();
+  }catch(e){ document.getElementById('editorResult').textContent='Error: '+e.message; }
+};
+document.getElementById('templateImageFile').onchange = async (e) => {
+  const file = e.target.files[0]; if(!file) return;
+  const data = await new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(file); });
+  try{
+    const r = await j('/api/templates/image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({filename:file.name, data})});
+    document.getElementById('editImage').value = r.url;
+    document.getElementById('imageUploadResult').textContent='Uploaded: '+r.url;
+    updatePreview();
+  }catch(err){ document.getElementById('imageUploadResult').textContent='Error: '+err.message; }
+};
+document.getElementById('importHtmlFile').onchange = async (e) => {
+  const file = e.target.files[0]; if(!file) return;
+  document.getElementById('importHtml').value = await file.text();
+};
+document.getElementById('importHtmlBtn').onclick = async () => {
+  const html = document.getElementById('importHtml').value.trim();
+  if(!html){ document.getElementById('importHtmlResult').textContent='Error: paste HTML or choose a .html file first.'; return; }
+  try{
+    const r = await j('/api/templates/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:document.getElementById('importHtmlName').value, html})});
+    document.getElementById('importHtmlResult').textContent='Imported template: '+r.name;
+    document.getElementById('importHtml').value=''; document.getElementById('importHtmlName').value='';
+    load();
+  }catch(e){ document.getElementById('importHtmlResult').textContent='Error: '+e.message; }
+};
+document.getElementById('saveTemplateBtn').onclick = async () => {
+  const id = document.getElementById('template').value; if(!id) return;
+  try{
+    await j('/api/templates/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({subject:document.getElementById('subject').value, body:document.getElementById('campaignBody').value, htmlBody:document.getElementById('campaignHtml').value, imageUrl:document.getElementById('campaignImage').value})});
+    document.getElementById('sendResult').textContent='Edits saved to the template.';
+    load();
+  }catch(e){ document.getElementById('sendResult').textContent='Error: '+e.message; }
+};
+document.getElementById('refreshBtn').onclick = load;
+document.querySelectorAll('.sidebar nav a').forEach(a => a.onclick = () => {
+  document.querySelectorAll('.sidebar nav a').forEach(x => x.classList.remove('active'));
+  a.classList.add('active');
+});
+load();
+</script>
+</body>
+</html>
